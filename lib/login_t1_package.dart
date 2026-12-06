@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
-
 export 'package:flutter_web_auth_2/flutter_web_auth_2.dart'
     show FlutterWebAuth2Options;
 import 'package:login_t1_package/view.dart';
@@ -11,6 +11,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 enum LoginT1AuthProvider { inAppWebView, flutterWebAuth2 }
 
 class LoginT1Service {
+  static bool _isAuthenticating = false;
+
   static Future<String?> webAuthT1({
     required String authorizationUrl,
     required String redirectUri,
@@ -26,6 +28,10 @@ class LoginT1Service {
     Future<void> Function(String url)? onRedirect,
     bool? isRoot,
   }) async {
+    if (_isAuthenticating) {
+      debugPrint('[The1] authentication already in progress');
+      return null;
+    }
     if (authProvider == LoginT1AuthProvider.flutterWebAuth2) {
       final scheme = callbackUrlScheme ?? Uri.parse(redirectUri).scheme;
       if (!RegExp(r'^[a-z][a-z0-9+.-]*$').hasMatch(scheme)) {
@@ -35,7 +41,7 @@ class LoginT1Service {
           'Invalid scheme',
         );
       }
-      final String redirectUrl;
+      String? redirectUrl;
       try {
         redirectUrl = await FlutterWebAuth2.authenticate(
           url: authorizationUrl,
@@ -44,11 +50,21 @@ class LoginT1Service {
         );
       } on PlatformException catch (error) {
         if (error.code == 'CANCELED') return null;
-        rethrow;
+        if (defaultTargetPlatform != TargetPlatform.iOS ||
+            error.code != 'ACQUIRE_ROOT_VIEW_CONTROLLER_FAILED' ||
+            context == null ||
+            redirectUri.isEmpty) {
+          rethrow;
+        }
+        if (!context.mounted) return null;
+        debugPrint(
+          '[The1] iOS auth window unavailable, opening in-app WebView',
+        );
       }
-      // debugPrint('[The1Wdiget]$redirectUrl');
-      await onRedirect?.call(redirectUrl);
-      return redirectUrl;
+      if (redirectUrl != null) {
+        await onRedirect?.call(redirectUrl);
+        return redirectUrl;
+      }
     }
     if (context == null) {
       throw ArgumentError(

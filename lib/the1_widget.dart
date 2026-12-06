@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:login_t1_package/login_t1_package.dart';
 import 'package:login_t1_package/t1_widget_controller.dart';
@@ -112,8 +113,11 @@ class _T1WidgetState extends State<T1Widget> {
       } else {
         throw Exception("Platform not support!");
       }
-    } catch (e) {
+    } on PlatformException catch (e) {
+      debugPrint('[T1 Widget] authentication failed code=${e.code}');
+    } catch (e, ee) {
       debugPrint('[T1 Widget] authentication failed (${e.runtimeType})');
+      debugPrint('[T1 Widget] authentication failed (${ee.runtimeType})');
     }
   }
 
