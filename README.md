@@ -1,7 +1,6 @@
 # login_t1_package
 
-Choose the authentication provider with `authProvider`. The default is
-`LoginT1AuthProvider.inAppWebView`, so existing callers keep their current flow.
+Authentication uses `flutter_web_auth_2`.
 
 ```dart
 import 'package:login_t1_package/login_t1_package.dart';
@@ -9,7 +8,6 @@ import 'package:login_t1_package/login_t1_package.dart';
 final callbackUrl = await LoginT1Service.webAuthT1(
   authorizationUrl: authorizationUrl,
   redirectUri: 'my-app://callback',
-  authProvider: LoginT1AuthProvider.flutterWebAuth2,
   // Defaults to the scheme from redirectUri.
   callbackUrlScheme: 'my-app',
   options: const FlutterWebAuth2Options(preferEphemeral: true),
@@ -19,11 +17,10 @@ final code = callbackUrl == null
     : Uri.parse(callbackUrl).queryParameters['code'];
 ```
 
-`context` is required for the default in-app provider. The service returns the
-callback URL, or `null` when the user cancels. Other plugin errors are propagated.
-Appbar and loading parameters apply to the in-app provider.
+The service returns the callback URL, or `null` when the user cancels. Other
+plugin errors are propagated.
 
-For `T1Widget`, pass the same selection through its constructor:
+For `T1Widget`, pass the native authentication options through its constructor:
 
 ```dart
 T1Widget(
@@ -31,7 +28,6 @@ T1Widget(
   widgetPath: widgetPath,
   clientId: clientId,
   redirectUri: 'my-app://callback',
-  authProvider: LoginT1AuthProvider.flutterWebAuth2,
   callbackUrlScheme: 'my-app',
   authOptions: const FlutterWebAuth2Options(preferEphemeral: true),
   onAuthorizationCode: onAuthorizationCode,
@@ -61,5 +57,6 @@ For a custom scheme on Android, add this activity inside `<application>` in
 For HTTPS callbacks, configure verified app/universal links and supply
 `FlutterWebAuth2Options(httpsHost: 'your-host', httpsPath: '/callback')`.
 Web requires a callback HTML page; desktop has additional setup. Follow the
-plugin's setup guide for each target platform. Selecting this auth provider does
-not change the platform support of the embedded `T1Widget` itself.
+plugin's setup guide for each target platform. The embedded `T1Widget` still
+uses a WebView to render its content; only its authentication uses
+`flutter_web_auth_2`.

@@ -17,8 +17,6 @@ class T1Widget extends StatefulWidget {
     this.widgetPath,
     this.widgetLang,
     this.loadingWidget,
-    this.callbackLoadingWidget,
-    this.authProvider = LoginT1AuthProvider.inAppWebView,
     this.callbackUrlScheme,
     this.authOptions = const FlutterWebAuth2Options(),
     this.widgetSize = 140,
@@ -36,10 +34,6 @@ class T1Widget extends StatefulWidget {
   final Widget? loadingWidget;
   final String urlIdentityThe1;
 
-  /// Loading shown on the login screen while [onAuthorizationCode] is running.
-  /// Falls back to [loadingWidget].
-  final Widget? callbackLoadingWidget;
-  final LoginT1AuthProvider authProvider;
   final String? callbackUrlScheme;
   final FlutterWebAuth2Options authOptions;
   final double widgetSize;
@@ -87,31 +81,14 @@ class _T1WidgetState extends State<T1Widget> {
 
   Future<void> authenticate(String url) async {
     try {
-      if (widget.authProvider == LoginT1AuthProvider.flutterWebAuth2 ||
-          [
-            TargetPlatform.iOS,
-            TargetPlatform.macOS,
-            TargetPlatform.android,
-          ].contains(defaultTargetPlatform)) {
-        final result = await LoginT1Service.webAuthT1(
-          authorizationUrl: url,
-          redirectUri: widget.redirectUri ?? '',
-          context: context,
-          loadingWidget: widget.loadingWidget,
-          callbackLoadingWidget: widget.callbackLoadingWidget,
-          authProvider: widget.authProvider,
-          callbackUrlScheme: widget.callbackUrlScheme,
-          options: widget.authOptions,
-          onRedirect: widget.authProvider == LoginT1AuthProvider.inAppWebView
-              ? _handleAuthorizationRedirect
-              : null,
-        );
-        if (widget.authProvider == LoginT1AuthProvider.flutterWebAuth2 &&
-            result != null) {
-          await _handleAuthorizationRedirect(result);
-        }
-      } else {
-        throw Exception("Platform not support!");
+      final result = await LoginT1Service.webAuthT1(
+        authorizationUrl: url,
+        redirectUri: widget.redirectUri ?? '',
+        callbackUrlScheme: widget.callbackUrlScheme,
+        options: widget.authOptions,
+      );
+      if (result != null) {
+        await _handleAuthorizationRedirect(result);
       }
     } on PlatformException catch (e) {
       debugPrint('[T1 Widget] authentication failed code=${e.code}');

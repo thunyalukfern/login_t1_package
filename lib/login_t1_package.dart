@@ -4,104 +4,59 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 export 'package:flutter_web_auth_2/flutter_web_auth_2.dart'
     show FlutterWebAuth2Options;
-import 'package:login_t1_package/view.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// Selects how the authorization page is presented.
-enum LoginT1AuthProvider { inAppWebView, flutterWebAuth2 }
-
 class LoginT1Service {
-  static bool _isAuthenticating = false;
-
   static Future<String?> webAuthT1({
     required String authorizationUrl,
     required String redirectUri,
-    BuildContext? context,
-    LoginT1AuthProvider authProvider = LoginT1AuthProvider.inAppWebView,
     String? callbackUrlScheme,
     FlutterWebAuth2Options options = const FlutterWebAuth2Options(),
-    String? titleAppbar,
-    TextStyle? titleAppbarStyle,
-    Widget? loadingWidget,
-    Color? loadingColor,
-    Widget? callbackLoadingWidget,
     Future<void> Function(String url)? onRedirect,
-    bool? isRoot,
+    Future<String?> Function(String url)? onRedirectNextUrl,
   }) async {
-    if (_isAuthenticating) {
-      debugPrint('[The1] authentication already in progress');
-      return null;
+    var activeAuthorizationUrl = authorizationUrl;
+    final scheme = callbackUrlScheme ?? Uri.parse(redirectUri).scheme;
+    if (!RegExp(r'^[a-z][a-z0-9+.-]*$').hasMatch(scheme)) {
+      throw ArgumentError.value(scheme, 'callbackUrlScheme', 'Invalid scheme');
     }
-    if (authProvider == LoginT1AuthProvider.flutterWebAuth2) {
-      final scheme = callbackUrlScheme ?? Uri.parse(redirectUri).scheme;
-      if (!RegExp(r'^[a-z][a-z0-9+.-]*$').hasMatch(scheme)) {
-        throw ArgumentError.value(
-          scheme,
-          'callbackUrlScheme',
-          'Invalid scheme',
-        );
-      }
-      String? redirectUrl;
+    var acquireRootRetryCount = 0;
+    while (true) {
+      late final String redirectUrl;
       try {
         redirectUrl = await FlutterWebAuth2.authenticate(
-          url: authorizationUrl,
+          url: activeAuthorizationUrl,
           callbackUrlScheme: scheme,
           options: options,
         );
       } on PlatformException catch (error) {
         if (error.code == 'CANCELED') return null;
-        if (defaultTargetPlatform != TargetPlatform.iOS ||
-            error.code != 'ACQUIRE_ROOT_VIEW_CONTROLLER_FAILED' ||
-            context == null ||
-            redirectUri.isEmpty) {
-          rethrow;
-        }
-        if (!context.mounted) return null;
-        debugPrint(
-          '[The1] iOS auth window unavailable, opening in-app WebView',
-        );
-      }
-      if (redirectUrl != null) {
-        await onRedirect?.call(redirectUrl);
-        return redirectUrl;
-      }
-    }
-    if (context == null) {
-      throw ArgumentError(
-        'context is required for inAppWebView authentication',
-      );
-    }
-    var result = isRoot == true
-        ? await Navigator.of(context, rootNavigator: isRoot ?? false).push(
-            MaterialPageRoute(
-              builder: (context) => LoginThe1Screen(
-                authorizationUrl: authorizationUrl,
-                redirectUri: redirectUri,
-                titleAppbar: titleAppbar,
-                titleAppbarStyle: titleAppbarStyle,
-                loadingColor: loadingColor,
-                loadingWidget: loadingWidget,
-                callbackLoadingWidget: callbackLoadingWidget,
-                onRedirect: onRedirect,
-              ),
-            ),
-          )
-        : await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => LoginThe1Screen(
-                authorizationUrl: authorizationUrl,
-                redirectUri: redirectUri,
-                titleAppbar: titleAppbar,
-                titleAppbarStyle: titleAppbarStyle,
-                loadingColor: loadingColor,
-                loadingWidget: loadingWidget,
-                callbackLoadingWidget: callbackLoadingWidget,
-                onRedirect: onRedirect,
-              ),
-            ),
+        if (defaultTargetPlatform == TargetPlatform.iOS &&
+            error.code == 'ACQUIRE_ROOT_VIEW_CONTROLLER_FAILED' &&
+            acquireRootRetryCount < 3) {
+          acquireRootRetryCount++;
+          await Future<void>.delayed(
+            Duration(milliseconds: 300 * acquireRootRetryCount),
           );
-    return result;
+          continue;
+        }
+        rethrow;
+      }
+      acquireRootRetryCount = 0;
+      if (onRedirectNextUrl != null) {
+        final nextUrl = await onRedirectNextUrl(redirectUrl);
+        if (nextUrl != null) {
+          activeAuthorizationUrl = nextUrl;
+          if (defaultTargetPlatform == TargetPlatform.iOS) {
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+          }
+          continue;
+        }
+      } else {
+        await onRedirect?.call(redirectUrl);
+      }
+      return redirectUrl;
+    }
   }
 }
 
