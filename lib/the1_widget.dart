@@ -220,7 +220,6 @@ class _T1WidgetState extends State<T1Widget> {
                       final decoded = jsonDecode(message.data.toString());
                       if (decoded is! Map<String, dynamic>) return;
                       final data = decoded['data'];
-
                       switch (decoded['event']) {
                         case 'ready':
                           _isSdkReady = true;
@@ -243,8 +242,8 @@ class _T1WidgetState extends State<T1Widget> {
                               await authenticate(authUri.toString());
                             }
                           }
-                        case 'token_expired':
-                          await widget.onTokenExpired();
+                        // case 'token_expired':
+                        //   await widget.onTokenExpired();
                       }
                     } catch (error) {
                       debugPrint('[T1 Widget] invalid message: $error');
@@ -275,7 +274,11 @@ class _T1WidgetState extends State<T1Widget> {
           _pageLoaded = true;
           await _sendPendingAccessToken();
         },
-        onConsoleMessage: (controller, message) {
+        onConsoleMessage: (controller, message) async {
+          final text = message.message.trim().toLowerCase();
+          if (text.contains('token expired')) {
+            await widget.onTokenExpired();
+          }
           debugPrint(
             '[WEB][${message.messageLevel}] '
             '${message.message}',
